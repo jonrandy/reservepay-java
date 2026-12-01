@@ -54,10 +54,12 @@ cat > buildinfo.json.tmp <<EOF
 EOF
 mv buildinfo.json.tmp buildinfo.json
 
-# Check the generated clients compile (needs Maven)
-if command -v mvn >/dev/null 2>&1; then
-  mvn -q compile
-  echo "Clients generated and 'mvn compile' passed"
-else
-  echo "Install Maven and run 'mvn compile' to check the generated clients compile"
-fi
+# ** Temporarily remove build check until webfunction-csharp published on NuGet **
+
+# # Check the generated clients compile (needs Maven)
+# if command -v mvn >/dev/null 2>&1; then
+#   mvn -q compile
+#   echo "Clients generated and 'mvn compile' passed"
+# else
+#   echo "Install Maven and run 'mvn compile' to check the generated clients compile"
+# fi
