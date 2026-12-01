@@ -2918,27 +2918,27 @@ public final class Client {
          */
         String paymentMethodDisplayName,
         /**
-         * The first 6 digits of the card number. Null for non-card payment methods or card payments without a token.
+         * The first 6 digits of the card number. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardFirstDigits,
         /**
-         * The last 2 digits of the card number. Null for non-card payment methods or card payments without a token.
+         * The last 2 digits of the card number. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardLastDigits,
         /**
-         * The card number with the first 6 and last 2 digits visible and the rest masked. Null for non-card payment methods or card payments without a token.
+         * The card number with the first 6 and last 2 digits visible and the rest masked. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardMaskedNumber,
         /**
-         * The card network, such as visa or mastercard. Null for non-card payment methods or card payments without a token.
+         * The card network, such as visa or mastercard. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardNetwork,
         /**
-         * The cardholder's name as entered on the card. Null for non-card payment methods, card payments without a token, or when no name was entered.
+         * The cardholder's name as entered on the card. Null for non-card payment methods, card payments without card details, or when no name was entered. Always null for EDC payments, as the partner app only reports the card number digits.
          */
         @Nullable String cardholderName,
         /**
-         * The card's expiration date as captured, usually in MM/YY format. Null for non-card payment methods, card payments without a token, or when no expiration date was captured.
+         * The card's expiration date as captured, usually in MM/YY format. Null for non-card payment methods, card payments without card details, or when no expiration date was captured. Always null for EDC payments, as the partner app only reports the card number digits.
          */
         @Nullable String cardExpirationDate,
         /**
@@ -3263,6 +3263,10 @@ public final class Client {
          */
         @Nullable String contactId,
         /**
+         * Filter by the payout batch that created the payout. Example: `bat_1234567890`
+         */
+        @Nullable String batchId,
+        /**
          * Full-text search across payout content. Searches payout method names. Uses fuzzy matching for partial text matches.
          */
         @Nullable String terms
@@ -3280,6 +3284,7 @@ public final class Client {
             @com.fasterxml.jackson.annotation.JsonProperty("amount") String amount,
             @com.fasterxml.jackson.annotation.JsonProperty("bank_code") String bankCode,
             @com.fasterxml.jackson.annotation.JsonProperty("contact_id") String contactId,
+            @com.fasterxml.jackson.annotation.JsonProperty("batch_id") String batchId,
             @com.fasterxml.jackson.annotation.JsonProperty("terms") String terms
         ) {
             this.perPage = perPage;
@@ -3293,6 +3298,7 @@ public final class Client {
             this.amount = amount;
             this.bankCode = bankCode;
             this.contactId = contactId;
+            this.batchId = batchId;
             this.terms = terms;
         }
     }
@@ -4081,7 +4087,8 @@ public final class Client {
         PREPARING("PREPARING"),
         PREPARED("PREPARED"),
         PROCESSING("PROCESSING"),
-        COMPLETED("COMPLETED");
+        COMPLETED("COMPLETED"),
+        FAILED("FAILED");
 
         private final String wireValue;
 
@@ -4130,7 +4137,11 @@ public final class Client {
         /**
          * The timestamp when the batch was created.
          */
-        double createdAt
+        double createdAt,
+        /**
+         * True when any payout in this batch is still in the requested state.
+         */
+        boolean awaitingAuthorization
     ) {
         @com.fasterxml.jackson.annotation.JsonCreator
         public FindBatchResult(
@@ -4140,7 +4151,8 @@ public final class Client {
             @com.fasterxml.jackson.annotation.JsonProperty("output_url") String outputUrl,
             @com.fasterxml.jackson.annotation.JsonProperty("preview_url") String previewUrl,
             @com.fasterxml.jackson.annotation.JsonProperty("error_message") String errorMessage,
-            @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt
+            @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt,
+            @com.fasterxml.jackson.annotation.JsonProperty("awaiting_authorization") boolean awaitingAuthorization
         ) {
             this.batchId = batchId;
             this.type = type;
@@ -4149,6 +4161,7 @@ public final class Client {
             this.previewUrl = previewUrl;
             this.errorMessage = errorMessage;
             this.createdAt = createdAt;
+            this.awaitingAuthorization = awaitingAuthorization;
         }
     }
 
@@ -4528,6 +4541,29 @@ public final class Client {
     }
 
     /**
+     * FindDisputeResultChallengeFeeWaivedChoice is the closed set of legal values for "challenge_fee_waived".
+     */
+    public enum FindDisputeResultChallengeFeeWaivedChoice {
+        TRUE(true),
+        FALSE(false);
+
+        private final Boolean wireValue;
+
+        FindDisputeResultChallengeFeeWaivedChoice(Boolean wireValue) { this.wireValue = wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonValue
+        public Boolean toWireValue() { return wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static FindDisputeResultChallengeFeeWaivedChoice fromWireValue(Boolean wireValue) {
+            for (FindDisputeResultChallengeFeeWaivedChoice v : values()) {
+                if (v.wireValue.equals(wireValue)) return v;
+            }
+            throw new IllegalArgumentException("unknown value: " + wireValue);
+        }
+    }
+
+    /**
      * DisputeEvidenceAttributesStageChoice is the closed set of legal values for "stage".
      */
     public enum DisputeEvidenceAttributesStageChoice {
@@ -4717,9 +4753,17 @@ public final class Client {
          */
         FindDisputeResultConcededChoice conceded,
         /**
+         * Whether the challenge fee is waived for this dispute.
+         */
+        FindDisputeResultChallengeFeeWaivedChoice challengeFeeWaived,
+        /**
          * The evidence submitted for this dispute.
          */
-        List<DisputeEvidenceAttributes> evidences
+        List<DisputeEvidenceAttributes> evidences,
+        /**
+         * The merchant ledger entries associated with this dispute.
+         */
+        List<EntryAttributes> entries
     ) {
         @com.fasterxml.jackson.annotation.JsonCreator
         public FindDisputeResult(
@@ -4740,7 +4784,9 @@ public final class Client {
             @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt,
             @com.fasterxml.jackson.annotation.JsonProperty("fees") List<FeeAttributes> fees,
             @com.fasterxml.jackson.annotation.JsonProperty("conceded") FindDisputeResultConcededChoice conceded,
-            @com.fasterxml.jackson.annotation.JsonProperty("evidences") List<DisputeEvidenceAttributes> evidences
+            @com.fasterxml.jackson.annotation.JsonProperty("challenge_fee_waived") FindDisputeResultChallengeFeeWaivedChoice challengeFeeWaived,
+            @com.fasterxml.jackson.annotation.JsonProperty("evidences") List<DisputeEvidenceAttributes> evidences,
+            @com.fasterxml.jackson.annotation.JsonProperty("entries") List<EntryAttributes> entries
         ) {
             this.disputeId = disputeId;
             this.paymentId = paymentId;
@@ -4759,7 +4805,9 @@ public final class Client {
             this.createdAt = createdAt;
             this.fees = fees;
             this.conceded = conceded;
+            this.challengeFeeWaived = challengeFeeWaived;
             this.evidences = evidences;
+            this.entries = entries;
         }
     }
 
@@ -5354,27 +5402,27 @@ public final class Client {
          */
         String paymentMethodDisplayName,
         /**
-         * The first 6 digits of the card number. Null for non-card payment methods or card payments without a token.
+         * The first 6 digits of the card number. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardFirstDigits,
         /**
-         * The last 2 digits of the card number. Null for non-card payment methods or card payments without a token.
+         * The last 2 digits of the card number. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardLastDigits,
         /**
-         * The card number with the first 6 and last 2 digits visible and the rest masked. Null for non-card payment methods or card payments without a token.
+         * The card number with the first 6 and last 2 digits visible and the rest masked. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardMaskedNumber,
         /**
-         * The card network, such as visa or mastercard. Null for non-card payment methods or card payments without a token.
+         * The card network, such as visa or mastercard. Includes EDC payments, using the card the partner app reports at capture. Null for non-card payment methods or card payments without card details, such as an EDC payment before capture.
          */
         @Nullable String cardNetwork,
         /**
-         * The cardholder's name as entered on the card. Null for non-card payment methods, card payments without a token, or when no name was entered.
+         * The cardholder's name as entered on the card. Null for non-card payment methods, card payments without card details, or when no name was entered. Always null for EDC payments, as the partner app only reports the card number digits.
          */
         @Nullable String cardholderName,
         /**
-         * The card's expiration date as captured, usually in MM/YY format. Null for non-card payment methods, card payments without a token, or when no expiration date was captured.
+         * The card's expiration date as captured, usually in MM/YY format. Null for non-card payment methods, card payments without card details, or when no expiration date was captured. Always null for EDC payments, as the partner app only reports the card number digits.
          */
         @Nullable String cardExpirationDate,
         /**
@@ -7857,7 +7905,7 @@ public final class Client {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record ListBatchesArgs(
         /**
-         * Filter by batch type. When omitted, all batch types are returned.
+         * Filter by batch type. When omitted, every batch type the caller can read is returned.
          */
         @Nullable ListBatchesArgsTypeChoice type,
         /**
@@ -7918,7 +7966,8 @@ public final class Client {
         PREPARING("PREPARING"),
         PREPARED("PREPARED"),
         PROCESSING("PROCESSING"),
-        COMPLETED("COMPLETED");
+        COMPLETED("COMPLETED"),
+        FAILED("FAILED");
 
         private final String wireValue;
 
@@ -7967,7 +8016,11 @@ public final class Client {
         /**
          * The timestamp when the batch was created.
          */
-        double createdAt
+        double createdAt,
+        /**
+         * True when any payout in this batch is still in the requested state.
+         */
+        boolean awaitingAuthorization
     ) {
         @com.fasterxml.jackson.annotation.JsonCreator
         public BatchAttributes(
@@ -7977,7 +8030,8 @@ public final class Client {
             @com.fasterxml.jackson.annotation.JsonProperty("output_url") String outputUrl,
             @com.fasterxml.jackson.annotation.JsonProperty("preview_url") String previewUrl,
             @com.fasterxml.jackson.annotation.JsonProperty("error_message") String errorMessage,
-            @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt
+            @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt,
+            @com.fasterxml.jackson.annotation.JsonProperty("awaiting_authorization") boolean awaitingAuthorization
         ) {
             this.batchId = batchId;
             this.type = type;
@@ -7986,6 +8040,7 @@ public final class Client {
             this.previewUrl = previewUrl;
             this.errorMessage = errorMessage;
             this.createdAt = createdAt;
+            this.awaitingAuthorization = awaitingAuthorization;
         }
     }
 
@@ -8257,6 +8312,29 @@ public final class Client {
     }
 
     /**
+     * DisputeAttributesChallengeFeeWaivedChoice is the closed set of legal values for "challenge_fee_waived".
+     */
+    public enum DisputeAttributesChallengeFeeWaivedChoice {
+        TRUE(true),
+        FALSE(false);
+
+        private final Boolean wireValue;
+
+        DisputeAttributesChallengeFeeWaivedChoice(Boolean wireValue) { this.wireValue = wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonValue
+        public Boolean toWireValue() { return wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static DisputeAttributesChallengeFeeWaivedChoice fromWireValue(Boolean wireValue) {
+            for (DisputeAttributesChallengeFeeWaivedChoice v : values()) {
+                if (v.wireValue.equals(wireValue)) return v;
+            }
+            throw new IllegalArgumentException("unknown value: " + wireValue);
+        }
+    }
+
+    /**
      * DisputeAttributes is the "dispute" object definition.
      */
     public record DisputeAttributes(
@@ -8329,9 +8407,17 @@ public final class Client {
          */
         DisputeAttributesConcededChoice conceded,
         /**
+         * Whether the challenge fee is waived for this dispute.
+         */
+        DisputeAttributesChallengeFeeWaivedChoice challengeFeeWaived,
+        /**
          * The evidence submitted for this dispute.
          */
-        List<DisputeEvidenceAttributes> evidences
+        List<DisputeEvidenceAttributes> evidences,
+        /**
+         * The merchant ledger entries associated with this dispute.
+         */
+        List<EntryAttributes> entries
     ) {
         @com.fasterxml.jackson.annotation.JsonCreator
         public DisputeAttributes(
@@ -8352,7 +8438,9 @@ public final class Client {
             @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt,
             @com.fasterxml.jackson.annotation.JsonProperty("fees") List<FeeAttributes> fees,
             @com.fasterxml.jackson.annotation.JsonProperty("conceded") DisputeAttributesConcededChoice conceded,
-            @com.fasterxml.jackson.annotation.JsonProperty("evidences") List<DisputeEvidenceAttributes> evidences
+            @com.fasterxml.jackson.annotation.JsonProperty("challenge_fee_waived") DisputeAttributesChallengeFeeWaivedChoice challengeFeeWaived,
+            @com.fasterxml.jackson.annotation.JsonProperty("evidences") List<DisputeEvidenceAttributes> evidences,
+            @com.fasterxml.jackson.annotation.JsonProperty("entries") List<EntryAttributes> entries
         ) {
             this.disputeId = disputeId;
             this.paymentId = paymentId;
@@ -8371,7 +8459,9 @@ public final class Client {
             this.createdAt = createdAt;
             this.fees = fees;
             this.conceded = conceded;
+            this.challengeFeeWaived = challengeFeeWaived;
             this.evidences = evidences;
+            this.entries = entries;
         }
     }
 
@@ -17775,15 +17865,18 @@ public final class Client {
      *
      * Cancels a payment that should not go through. The customer is not charged for a cancelled payment.
      *
-     * Payments in a `PENDING` status, and payments in a `SUCCESSFUL` status that have not been
-     * settled yet, can be cancelled. Once a payment is cancelled, its status changes to `CANCELLED`.
+     * Payments in a `PENDING` status, payments in an `AUTHORIZED` status whose authorization has not
+     * expired yet, and payments in a `SUCCESSFUL` status that have not been settled yet, can be
+     * cancelled. Cancelling an `AUTHORIZED` payment releases the hold on the customer's funds. Once a
+     * payment is cancelled, its status changes to `CANCELLED`.
      *
      * @throws org.webfunction.BadRequestException with code "NOT_FOUND" - This error occurs when no payment with the provided ID exists in your
      * merchant account. Double check that you're using the correct payment ID.
      *
      * @throws org.webfunction.BadRequestException with code "NOT_CANCELLABLE" - Payment is not eligible for cancellation. This can happen if the payment is
-     * not in a `PENDING` or `SUCCESSFUL` status, has already been settled, or its
-     * payment method does not support cancellations.
+     * not in a `PENDING`, `AUTHORIZED` or `SUCCESSFUL` status, its authorization has
+     * expired, it has already been settled, or its payment method does not support
+     * cancellations.
      * @throws org.webfunction.UnexpectedStatusCodeException if the server responds with a non-200/400 status
      * @throws org.webfunction.JsonParseException if the response body isn't valid JSON
      */
@@ -18199,14 +18292,14 @@ public final class Client {
      *
      * This endpoint provides comprehensive search functionality using the SearchIndex infrastructure,
      * allowing you to filter payouts by various criteria including status, payout method, currency,
-     * amount ranges, and date ranges.
+     * batch, amount ranges, and date ranges.
      *
      * The response includes pagination controls with `previous` and `next` cursors that can be used
      * to navigate through the payout history efficiently.
      *
      * ### Features:
      * - **Full-text search**: Search across payout content
-     * - **Advanced filtering**: Filter by status, payout method, currency, amount, and dates
+     * - **Advanced filtering**: Filter by status, payout method, currency, batch, amount, and dates
      * - **Date range support**: Support for specific dates, datetimes, date ranges, datetime ranges, and keywords
      * - **Pagination**: Efficient cursor-based pagination
      * - **Merchant-scoped**: Only returns payouts for the authenticated merchant
@@ -18317,7 +18410,7 @@ public final class Client {
      *
      * Retrieve a batch by ID, including its current status, any prepare or processing error,
      * the preview download URL when prepare has completed, and the result download URL when
-     * processing has completed.
+     * processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested.
      *
      * @throws org.webfunction.BadRequestException with code "NOT_FOUND" - The batch was not found.
      * @throws org.webfunction.UnexpectedStatusCodeException if the server responds with a non-200/400 status
@@ -18829,6 +18922,8 @@ public final class Client {
      * ## List batches
      *
      * Returns a paginated list of batches for the authenticated merchant, newest first.
+     * A caller only receives batch types their permissions allow.
+     * `awaiting_authorization` is true when any payout in the batch is still requested.
      *
      * Optionally filter by `type` to return only batches of that kind (for example `PAYMENT_LINK`).
      * @throws org.webfunction.UnexpectedStatusCodeException if the server responds with a non-200/400 status
