@@ -4346,10 +4346,10 @@ public final class Client {
      * FindCommunicationDeliveryResultStatusChoice is the closed set of legal values for "status".
      */
     public enum FindCommunicationDeliveryResultStatusChoice {
-        QUEUED("queued"),
-        PROCESSING("processing"),
-        ACCEPTED("accepted"),
-        FAILED("failed");
+        QUEUED("QUEUED"),
+        PROCESSING("PROCESSING"),
+        ACCEPTED("ACCEPTED"),
+        FAILED("FAILED");
 
         private final String wireValue;
 
@@ -4396,7 +4396,7 @@ public final class Client {
          */
         @Nullable String contactId,
         /**
-         * The current delivery status. Accepted means the provider accepted the message.
+         * The current delivery status. `ACCEPTED` means the provider accepted the message.
          */
         FindCommunicationDeliveryResultStatusChoice status,
         /**
@@ -9274,6 +9274,155 @@ public final class Client {
             this.response = response;
             this.eventDeliveries = eventDeliveries;
             this.paymentStatus = paymentStatus;
+        }
+    }
+
+    /**
+     * ListPaymentLinkCommunicationDeliveriesArgs holds the arguments for the list-payment-link-communication-deliveries endpoint.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ListPaymentLinkCommunicationDeliveriesArgs(
+        /**
+         * The unique identifier of the payment link.
+         */
+        String paymentLinkId,
+        /**
+         * Number of deliveries to return per page (default: 25)
+         */
+        @Nullable Double perPage,
+        /**
+         * Cursor for pagination - return deliveries created before this communication delivery ID
+         */
+        @Nullable String after,
+        /**
+         * Cursor for pagination - return deliveries created after this communication delivery ID
+         */
+        @Nullable String before
+    ) {
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public ListPaymentLinkCommunicationDeliveriesArgs(
+            @com.fasterxml.jackson.annotation.JsonProperty("payment_link_id") String paymentLinkId,
+            @com.fasterxml.jackson.annotation.JsonProperty("per_page") Double perPage,
+            @com.fasterxml.jackson.annotation.JsonProperty("after") String after,
+            @com.fasterxml.jackson.annotation.JsonProperty("before") String before
+        ) {
+            this.paymentLinkId = paymentLinkId;
+            this.perPage = perPage;
+            this.after = after;
+            this.before = before;
+        }
+    }
+
+    /**
+     * CommunicationDeliveryAttributesDeliveryChoice is the closed set of legal values for "delivery".
+     */
+    public enum CommunicationDeliveryAttributesDeliveryChoice {
+        EMAIL("email"),
+        SMS("sms");
+
+        private final String wireValue;
+
+        CommunicationDeliveryAttributesDeliveryChoice(String wireValue) { this.wireValue = wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonValue
+        public String toWireValue() { return wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static CommunicationDeliveryAttributesDeliveryChoice fromWireValue(String wireValue) {
+            for (CommunicationDeliveryAttributesDeliveryChoice v : values()) {
+                if (v.wireValue.equals(wireValue)) return v;
+            }
+            throw new IllegalArgumentException("unknown value: " + wireValue);
+        }
+    }
+
+    /**
+     * CommunicationDeliveryAttributesStatusChoice is the closed set of legal values for "status".
+     */
+    public enum CommunicationDeliveryAttributesStatusChoice {
+        QUEUED("QUEUED"),
+        PROCESSING("PROCESSING"),
+        ACCEPTED("ACCEPTED"),
+        FAILED("FAILED");
+
+        private final String wireValue;
+
+        CommunicationDeliveryAttributesStatusChoice(String wireValue) { this.wireValue = wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonValue
+        public String toWireValue() { return wireValue; }
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static CommunicationDeliveryAttributesStatusChoice fromWireValue(String wireValue) {
+            for (CommunicationDeliveryAttributesStatusChoice v : values()) {
+                if (v.wireValue.equals(wireValue)) return v;
+            }
+            throw new IllegalArgumentException("unknown value: " + wireValue);
+        }
+    }
+
+    /**
+     * CommunicationDeliveryAttributes is the "communication_delivery" object definition.
+     */
+    public record CommunicationDeliveryAttributes(
+        /**
+         * The ID of the queued communication delivery.
+         */
+        String communicationDeliveryId,
+        /**
+         * The communication channel used for this delivery.
+         */
+        String communicationChannelId,
+        /**
+         * The payment link sent to the recipient.
+         */
+        String paymentLinkId,
+        /**
+         * How the message is delivered.
+         */
+        CommunicationDeliveryAttributesDeliveryChoice delivery,
+        /**
+         * The email address or mobile number.
+         */
+        String recipient,
+        /**
+         * The contact matched by the recipient. Null when no contact matches.
+         */
+        @Nullable String contactId,
+        /**
+         * The current delivery status. `ACCEPTED` means the provider accepted the message.
+         */
+        CommunicationDeliveryAttributesStatusChoice status,
+        /**
+         * When the delivery was queued.
+         */
+        double createdAt,
+        /**
+         * When the provider accepted the message.
+         */
+        @Nullable Double acceptedAt
+    ) {
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public CommunicationDeliveryAttributes(
+            @com.fasterxml.jackson.annotation.JsonProperty("communication_delivery_id") String communicationDeliveryId,
+            @com.fasterxml.jackson.annotation.JsonProperty("communication_channel_id") String communicationChannelId,
+            @com.fasterxml.jackson.annotation.JsonProperty("payment_link_id") String paymentLinkId,
+            @com.fasterxml.jackson.annotation.JsonProperty("delivery") CommunicationDeliveryAttributesDeliveryChoice delivery,
+            @com.fasterxml.jackson.annotation.JsonProperty("recipient") String recipient,
+            @com.fasterxml.jackson.annotation.JsonProperty("contact_id") String contactId,
+            @com.fasterxml.jackson.annotation.JsonProperty("status") CommunicationDeliveryAttributesStatusChoice status,
+            @com.fasterxml.jackson.annotation.JsonProperty("created_at") double createdAt,
+            @com.fasterxml.jackson.annotation.JsonProperty("accepted_at") Double acceptedAt
+        ) {
+            this.communicationDeliveryId = communicationDeliveryId;
+            this.communicationChannelId = communicationChannelId;
+            this.paymentLinkId = paymentLinkId;
+            this.delivery = delivery;
+            this.recipient = recipient;
+            this.contactId = contactId;
+            this.status = status;
+            this.createdAt = createdAt;
+            this.acceptedAt = acceptedAt;
         }
     }
 
@@ -14280,10 +14429,10 @@ public final class Client {
      * SendPaymentLinkResultStatusChoice is the closed set of legal values for "status".
      */
     public enum SendPaymentLinkResultStatusChoice {
-        QUEUED("queued"),
-        PROCESSING("processing"),
-        ACCEPTED("accepted"),
-        FAILED("failed");
+        QUEUED("QUEUED"),
+        PROCESSING("PROCESSING"),
+        ACCEPTED("ACCEPTED"),
+        FAILED("FAILED");
 
         private final String wireValue;
 
@@ -14330,7 +14479,7 @@ public final class Client {
          */
         @Nullable String contactId,
         /**
-         * The current delivery status. Accepted means the provider accepted the message.
+         * The current delivery status. `ACCEPTED` means the provider accepted the message.
          */
         SendPaymentLinkResultStatusChoice status,
         /**
@@ -17179,6 +17328,37 @@ public final class Client {
     }
 
     /**
+     * ListPaymentLinkCommunicationDeliveriesPage is a page of results, wrapping the real org.webfunction.Page
+     * with item-level typing on getItems() that the real type can't provide by
+     * itself (its own getItems() returns List<Object>).
+     */
+    public static final class ListPaymentLinkCommunicationDeliveriesPage {
+        private final org.webfunction.Page raw;
+
+        private ListPaymentLinkCommunicationDeliveriesPage(org.webfunction.Page raw) {
+            this.raw = raw;
+        }
+
+        /**
+         * Decodes this page's items into their typed shape.
+         */
+        public List<CommunicationDeliveryAttributes> getItems() {
+            return decodeResult(raw.getItems(), new TypeReference<List<CommunicationDeliveryAttributes>>() {});
+        }
+
+        public boolean hasNext() { return raw.hasNext(); }
+        public boolean hasPrevious() { return raw.hasPrevious(); }
+
+        public Optional<ListPaymentLinkCommunicationDeliveriesPage> nextPage() {
+            return raw.nextPage().map(ListPaymentLinkCommunicationDeliveriesPage::new);
+        }
+
+        public Optional<ListPaymentLinkCommunicationDeliveriesPage> previousPage() {
+            return raw.previousPage().map(ListPaymentLinkCommunicationDeliveriesPage::new);
+        }
+    }
+
+    /**
      * ListPaymentLinkPaymentsPage is a page of results, wrapping the real org.webfunction.Page
      * with item-level typing on getItems() that the real type can't provide by
      * itself (its own getItems() returns List<Object>).
@@ -19209,6 +19389,26 @@ public final class Client {
         Map<String, Object> argsMap = toArgsMap(args);
         Object result = raw.call("list-payment-activities", argsMap);
         return decodeResult(result, new TypeReference<List<PaymentActivityAttributes>>() {});
+    }
+
+    /**
+     * ## List communication deliveries for a payment link
+     *
+     * Returns a paginated list of the email and SMS deliveries queued by send-payment-link
+     * for a specific payment link, newest first.
+     *
+     * @throws org.webfunction.BadRequestException with code "NOT_FOUND" - This error occurs when no payment link with the provided ID exists in your
+     * merchant account.
+     * @throws org.webfunction.UnexpectedStatusCodeException if the server responds with a non-200/400 status
+     * @throws org.webfunction.JsonParseException if the response body isn't valid JSON
+     */
+    public ListPaymentLinkCommunicationDeliveriesPage listPaymentLinkCommunicationDeliveries(ListPaymentLinkCommunicationDeliveriesArgs args) {
+        Map<String, Object> argsMap = toArgsMap(args);
+        Object result = raw.call("list-payment-link-communication-deliveries", argsMap);
+        if (!(result instanceof org.webfunction.Page page)) {
+            throw new IllegalStateException("unexpected result type " + (result == null ? "null" : result.getClass()) + " for paginated endpoint");
+        }
+        return new ListPaymentLinkCommunicationDeliveriesPage(page);
     }
 
     /**
